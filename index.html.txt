@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шерлок: Охота за токенами</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Times New Roman', serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            color: #d4af37;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background: rgba(26, 26, 26, 0.95);
+            border: 2px solid #d4af37;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 0 30px rgba(212, 175, 55, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #d4af37, transparent);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .header p {
+            font-style: italic;
+            color: #b8b8b8;
+            font-size: 14px;
+        }
+
+        .decorative-border {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #d4af37, transparent);
+            margin: 15px 0;
+        }
+
+        .token-display {
+            background: rgba(42, 35, 15, 0.8);
+            border: 1px solid #d4af37;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        .token-count {
+            font-size: 48px;
+            font-weight: bold;
+            color: #d4af37;
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+        }
+
+        .token-label {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #b8b8b8;
+            margin-top: 5px;
+        }
+
+        .collect-button {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(45deg, #d4af37, #f4d03f);
+            border: none;
+            border-radius: 10px;
+            color: #1a1a1a;
+            font-size: 18px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .collect-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(212, 175, 55, 0.4);
+        }
+
+        .collect-button:active {
+            transform: translateY(0);
+        }
+
+        .collect-button::after {
+            content: '🔍';
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-item {
+            background: rgba(42, 35, 15, 0.6);
+            border: 1px solid #5d4c1d;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #d4af37;
+        }
+
+        .stat-label {
+            font-size: 12px;
+text-transform: uppercase;
+            color: #b8b8b8;
+            margin-top: 5px;
+        }
+
+        .message-log {
+            background: rgba(42, 35, 15, 0.4);
+            border: 1px solid #5d4c1d;
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 12px;
+            color: #b8b8b8;
+        }
+
+        .message {
+            margin-bottom: 8px;
+            padding-left: 15px;
+            position: relative;
+        }
+
+        .message::before {
+            content: '•';
+            position: absolute;
+            left: 0;
+            color: #d4af37;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 11px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .save-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(212, 175, 55, 0.9);
+            color: #1a1a1a;
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1000;
+        }
+
+        .save-notification.show {
+            opacity: 1;
+        }
+
+        /* Анимации */
+        @keyframes tokenPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .token-pop {
+            animation: tokenPop 0.3s ease;
+        }
+
+        /* Стили для скроллбара */
+        .message-log::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .message-log::-webkit-scrollbar-track {
+            background: rgba(42, 35, 15, 0.4);
+        }
+
+        .message-log::-webkit-scrollbar-thumb {
+            background: #d4af37;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Шерлок Холмс</h1>
+            <p>Охота за уликами и токенами</p>
+        </div>
+
+        <div class="decorative-border"></div>
+
+        <div class="token-display">
+            <div class="token-count" id="tokenCount">0</div>
+            <div class="token-label">Накопленные улики</div>
+        </div>
+
+        <button class="collect-button" id="collectButton">
+            Искать улики
+        </button>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="clicksToday">0</div>
+                <div class="stat-label">Сегодня</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="totalClicks">0</div>
+                <div class="stat-label">Всего</div>
+            </div>
+        </div>
+
+        <div class="decorative-border"></div>
+
+        <div class="message-log" id="messageLog">
+            <div class="message">Добро пожаловать, детектив! Начинайте поиск улик.</div>
+            <div class="message">Прогресс сохраняется автоматически.</div>
+        </div>
+
+        <div class="footer">
+            Дело о пропавших токенах • Версия 1.0
+        </div>
+    </div>
+
+    <div class="save-notification" id="saveNotification">Прогресс сохранен!</div>
+
+    <script>
+        // Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // Элементы DOM
+        const tokenCountElement = document.getElementById('tokenCount');
+        const collectButton = document.getElementById('collectButton');
+        const clicksTodayElement = document.getElementById('clicksToday');
+        const totalClicksElement = document.getElementById('totalClicks');
+        const messageLog = document.getElementById('messageLog');
+        const saveNotification = document.getElementById('saveNotification');
+
+        // Ключи для localStorage
+        const STORAGE_KEYS = {
+            TOKENS: 'sherlock_tokens_v2',
+            TOTAL_CLICKS: 'sherlock_total_clicks_v2',
+            TODAY_CLICKS: 'sherlock_today_clicks_v2',
+LAST_CLICK_DATE: 'sherlock_last_click_date_v2',
+            USER_DATA: 'sherlock_user_data_v2'
+        };
+
+        // Данные приложения
+        let appData = {
+            tokens: 0,
+            totalClicks: 0,
+            todayClicks: 0,
+            lastClickDate: ''
+        };
+
+        // Сообщения в стиле Шерлока
+        const sherlockMessages = [
+            "Отлично! Найдена важная улика.",
+            "Элементарно, Ватсон! Еще один токен.",
+            "Дело принимает интересный оборот.",
+            "Мои дедуктивные методы работают безупречно.",
+            "Эта улика станет ключевой в расследовании.",
+            "Внимание к деталям всегда окупается.",
+            "Превосходно! Еще одна часть головоломки.",
+            "Мозг мой работает с невероятной скоростью.",
+            "Игра началась! Продолжаем поиск.",
+            "Эта находка приближает нас к истине."
+        ];
+
+        // Загрузка данных
+        function loadData() {
+            try {
+                const savedData = localStorage.getItem(STORAGE_KEYS.USER_DATA);
+                if (savedData) {
+                    const parsedData = JSON.parse(savedData);
+                    appData = { ...appData, ...parsedData };
+                } else {
+                    // Совместимость со старой версией
+                    appData.tokens = parseInt(localStorage.getItem('sherlock_tokens')) || 0;
+                    appData.totalClicks = parseInt(localStorage.getItem('total_clicks')) || 0;
+                    appData.todayClicks = parseInt(localStorage.getItem('today_clicks')) || 0;
+                    appData.lastClickDate = localStorage.getItem('last_click_date') || '';
+                    
+                    // Сохраняем в новом формате
+                    saveData();
+                }
+            } catch (error) {
+                console.error('Ошибка загрузки данных:', error);
+                addMessage("Ошибка загрузки данных. Начинаем новое расследование.");
+            }
+        }
+
+        // Сохранение данных
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(appData));
+                showSaveNotification();
+            } catch (error) {
+                console.error('Ошибка сохранения данных:', error);
+                addMessage("Ошибка сохранения прогресса!");
+            }
+        }
+
+        // Показать уведомление о сохранении
+        function showSaveNotification() {
+            saveNotification.classList.add('show');
+            setTimeout(() => {
+                saveNotification.classList.remove('show');
+            }, 2000);
+        }
+
+        // Инициализация приложения
+        function initializeApp() {
+            loadData();
+            checkDateReset();
+            updateDisplay();
+            setupEventListeners();
+            
+            // Автосохранение при закрытии
+            window.addEventListener('beforeunload', saveData);
+            window.addEventListener('pagehide', saveData);
+            window.addEventListener('visibilitychange', () => {
+                if (document.hidden) saveData();
+            });
+        }
+
+        // Проверка сброса дневного счетчика
+        function checkDateReset() {
+            const today = new Date().toDateString();
+            if (appData.lastClickDate !== today) {
+                appData.todayClicks = 0;
+                appData.lastClickDate = today;
+                saveData();
+                addMessage("Новый день - новые расследования!");
+            }
+        }
+
+        // Обновление отображения
+        function updateDisplay() {
+            tokenCountElement.textContent = appData.tokens;
+            clicksTodayElement.textContent = appData.todayClicks;
+            totalClicksElement.textContent = appData.totalClicks;
+            
+            // Анимация при изменении токенов
+            tokenCountElement.classList.add('token-pop');
+            setTimeout(() => {
+                tokenCountElement.classList.remove('token-pop');
+            }, 300);
+        }
+
+        // Добавление сообщения в лог
+function addMessage(text) {
+            const messageElement = document.createElement('div');
+            messageElement.className = 'message';
+            messageElement.textContent = text;
+            messageLog.appendChild(messageElement);
+            messageLog.scrollTop = messageLog.scrollHeight;
+        }
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            collectButton.addEventListener('click', collectTokens);
+            
+            // Сохранение при изменении видимости страницы
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    saveData();
+                }
+            });
+        }
+
+        // Функция сбора токенов
+        function collectTokens() {
+            // Генерация случайного количества токенов (1-5)
+            const earnedTokens = Math.floor(Math.random() * 5) + 1;
+            
+            appData.tokens += earnedTokens;
+            appData.totalClicks++;
+            appData.todayClicks++;
+            appData.lastClickDate = new Date().toDateString();
+
+            // Сохранение и обновление интерфейса
+            saveData();
+            updateDisplay();
+
+            // Случайное сообщение
+            const randomMessage = sherlockMessages[Math.floor(Math.random() * sherlockMessages.length)];
+            addMessage(`${randomMessage} (+${earnedTokens} улик)`);
+
+            // Виброотклик (если доступно)
+            if (tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+        }
+
+        // Дополнительные функции для надежного сохранения
+        function backupData() {
+            try {
+                const backup = {
+                    timestamp: new Date().toISOString(),
+                    data: appData
+                };
+                localStorage.setItem('sherlock_backup', JSON.stringify(backup));
+            } catch (error) {
+                console.error('Ошибка резервного копирования:', error);
+            }
+        }
+
+        // Восстановление из резервной копии
+        function restoreFromBackup() {
+            try {
+                const backup = localStorage.getItem('sherlock_backup');
+                if (backup) {
+                    const parsedBackup = JSON.parse(backup);
+                    appData = parsedBackup.data;
+                    saveData();
+                    addMessage("Данные восстановлены из резервной копии.");
+                }
+            } catch (error) {
+                console.error('Ошибка восстановления:', error);
+            }
+        }
+
+        // Запуск приложения
+        initializeApp();
+
+        // Резервное копирование каждые 30 кликов
+        setInterval(backupData, 30000);
+
+        // Обработчик для Telegram
+        tg.onEvent('viewportChanged', () => {
+            tg.expand();
+        });
+
+        // Сохранение при выходе из приложения
+        tg.onEvent('beforeUnload', saveData);
+    </script>
+</body>
+</html>
